@@ -1,128 +1,90 @@
-# SK Home Baker — Production Website
+# SK Home Baker — Production Website (Vercel version)
 
-Full source code for the SK Home Baker production cake-shop website
-(Malad East, Mumbai): 100% eggless, FSSAI-approved custom celebration
-cakes, homemade chocolates, pistachio bomboloni, snack boxes and Nikah
-favours.
+Production cake-shop website for **SK Home Baker, Malad East, Mumbai** —
+100% eggless, FSSAI approved, pre-order 48 hours prior. Customers pick a
+cake, weight in kg, flavour and message on the cake, enter their mobile
+number, and the order opens on WhatsApp (**+91 99879 50426**) with a custom
+thank-you naming the cake and kg ordered. **No payment option anywhere** —
+prices are confirmed on WhatsApp unless the owner sets prices in Admin.
 
-- Instagram: [@sk_home_baker](https://www.instagram.com/sk_home_baker/)
-- YouTube: [@skhomebaker](https://www.youtube.com/@skhomebaker)
-- WhatsApp / phone: +91 99879 50426
-- Address: Near Bharat Medical, Sanjay Nagar, MBH Colony, Pathan Wadi,
-  Malad East, Mumbai, Maharashtra 400097
-- Rated 4.9 on Google · Pre-order only, 48 hours prior
+Stack (all free tier): **Vercel** (hosting + serverless API, free
+`*.vercel.app` domain) + **Turso** (libSQL database). The catalogue
+(14 products) and settings seed automatically on first load; tables are
+created automatically — no migration step.
 
-## Features
+## Deploy through GitHub import (one time)
 
-- **No payment option anywhere.** Every order and enquiry is saved to
-  the database and handed off to the baker's WhatsApp with all details
-  pre-filled.
-- Customers pick a cake, **weight in kg** (0.5 / 1 / 1.5 / 2 / 3 kg or
-  custom), flavour, message on the cake, needed date/time, occasion,
-  pickup or delivery, their name and **mobile number**.
-- **Custom thank-you screen** naming the exact cake ordered, how many
-  kg, the customer's number and the order code.
-- 48-hour pre-order rule: orders inside the window are flagged urgent
-  (not blocked) so the baker can still accept them on WhatsApp.
-- Prices are enquiry-based ("Price on enquiry") until the owner sets a
-  price-per-kg / flat price in Admin; then estimates and coupon
-  discounts show, always labelled indicative — final price is confirmed
-  on WhatsApp.
-- **Admin mode** (PIN-protected, no default PIN — the site owner sets
-  it on first open): products with device photo upload, price-per-kg,
-  kg options and flavours, percent/flat coupons, orders & enquiries
-  with customer phone numbers and kg details, order status flow,
-  analytics (orders, kg baked, estimates, views, top products) and
-  store settings. Everything is saved in the database.
+1. Push this folder to a GitHub repository (this is the repo root — do not
+   nest it inside another folder).
+2. Go to [vercel.com](https://vercel.com), sign in with GitHub, click
+   **Add New → Project**, and **Import** the repository.
+3. Vercel auto-detects the settings from `vercel.json`; confirm:
+   - Framework Preset: **Vite**
+   - Build Command: `npm run build`
+   - Output Directory: `dist`
+   - Root Directory: `./` (repo root)
+4. Click **Deploy**. The site goes live at a free domain like
+   `https://sk-home-baker-website.vercel.app`. It already works at this
+   point (menu, kg ordering, WhatsApp, thank-you) using a local in-browser
+   fallback — but orders/admin data are per-device until Turso is connected
+   in the next steps.
 
-## Project structure
+## Connect the free Turso database (shared orders + admin)
 
-```
-client/
-  index.html            Page shell, title/meta
-  build.mjs             Client bundle entry (SDK-owned bundling)
-  tsconfig.json
-  src/
-    App.tsx             Storefront: menu, bag, checkout-to-WhatsApp,
-                        enquiry form, thank-you screen
-    Admin.tsx           Admin: PIN login/setup, products, coupons,
-                        orders, analytics, settings
-    api.ts              Typed RPC client for the server actions
-    shared.ts           Image asset map, INR/kg formatting, wa.me links
-    main.tsx            React root
-    theme.css           Tailwind v4 theme tokens (light + dark)
-    globals.d.ts        Asset module declarations
-    assets/*.webp       Illustrative bakery imagery (replaceable with
-                        the baker's own photos in Admin)
-server/
-  tsconfig.json
-  src/
-    actions.ts          All server actions: storefront, orders,
-                        enquiries, coupons, PIN-protected admin,
-                        analytics, catalogue/settings seed logic
-    schema.ts           Drizzle schema: products, coupons, orders,
-                        order_items, settings, events
-drizzle/
-  0001_initial.sql
-  0002_bakery_store_tables.sql
-  meta/_journal.json
-package.json            Dependencies and build/typecheck scripts
-bun.lock                Lockfile
-bunfig.toml             Bun install config
-tsconfig.base.json      Shared TypeScript config
-space.json              Muse Space metadata (name, slug, entry)
-icon.webp               App icon
-```
+5. Create a free account at [turso.tech](https://turso.tech) and create a
+   database (e.g. `sk-home-baker-db`). From the database page copy:
+   - the **Database URL** (`libsql://...turso.io`)
+   - an **Auth Token** (create one in the database's token section)
+6. In Vercel open the project → **Settings → Environment Variables** and add
+   these three variables (Production, and Preview if you want):
+   - `TURSO_DATABASE_URL` = the libsql URL from Turso
+   - `TURSO_AUTH_TOKEN` = the Turso auth token
+   - `ADMIN_SETUP_TOKEN` = a long random secret only you know (used once to
+     set the admin PIN; never share it or commit it to GitHub)
+7. Go to **Deployments → ⋯ → Redeploy** so the variables take effect.
+   From now on products, orders, coupons and settings live in Turso and are
+   shared across all devices. Tables and the 14-product catalogue are
+   created/seeded automatically on the first visit.
 
-The catalogue seed (14 products from the shop's Instagram themes, all
-"Price on enquiry", plus store settings) lives in
-`server/src/actions.ts` (`SEED_PRODUCTS`, `DEFAULT_SETTINGS`,
-`seedStore` / `ensureSeed`) and runs once, only when the store is
-empty. No customer data, orders, database files or credentials are in
-this repository.
+## Set the admin PIN (first time)
 
-## Tech stack
+8. Open the live site, tap **⚙ Admin**, and do the first-time setup: enter
+   the `ADMIN_SETUP_TOKEN` you set in Vercel plus the new PIN you want.
+   There is no default PIN. Afterwards, Admin opens with just the PIN.
+   In Admin the owner can upload cake photos from her device, set
+   price-per-kg / flat prices, create percent or flat-₹ coupons, see
+   orders with customer phone numbers and kg details, view analytics
+   (selling-fast sections vs needs-attention) and edit store settings.
 
-- React 19 + TypeScript (strict), Tailwind CSS v4
-- TanStack Query for server state, Recharts for admin analytics
-- Zod-validated typed server actions (`server/src/actions.ts`)
-- Drizzle ORM over SQLite (`server/src/schema.ts`, `drizzle/*.sql`)
-- Bun as package manager / bundler
+## Custom domain later (optional)
 
-## Running / deploying
+9. Buy a domain in the shop's name (around ₹800/year), then in Vercel →
+   Project → **Settings → Domains** add it and follow the DNS instructions
+   shown. SSL is free and automatic. The free `*.vercel.app` address keeps
+   working too.
 
-This project is a **Muse TypeScript Space**: the live production site
-runs on the Muse runtime, which provides `@hatch/space-sdk` (typed
-actions, `ctx.db`, `ctx.blobs` for photo uploads, viewer identity and
-query invalidation), the SQLite database, and the build/audit pipeline.
-`package.json` therefore references the SDK as
-`file:/opt/hatch/skills/spaces/ts-runtime/dist/space-sdk.tgz`, a path
-that only exists inside that runtime.
-
-Inside the Muse runtime:
+## Local development
 
 ```bash
-bun install
-bun run typecheck   # client + server
-bun run build       # server bundle + client bundle
+npm install
+npm run build      # typecheck + production build into dist/
+npm run typecheck  # frontend + api/ function
+npm run dev        # frontend only; API calls use the local fallback
 ```
 
-To self-host outside Muse you would need to replace the SDK layer:
-serve `client/` with any static host/bundler, re-implement the actions
-in `server/src/actions.ts` behind your own HTTP API (the action
-signatures and Zod schemas are the contract), provide a SQLite (or
-other SQL) database using `drizzle/*.sql`, and blob/file storage for
-Admin photo uploads. No environment variables are required by the
-current code.
-
-First-time setup on a fresh database: run the migrations, call the
-`seedStore` action once to insert the catalogue and settings, then
-open Admin as the site owner and set the admin PIN (there is no
-default PIN).
+To test the API locally against a file database, set
+`TURSO_DATABASE_URL=file:local.db` and `ADMIN_SETUP_TOKEN=...` and run with
+the Vercel CLI (`npx vercel dev`).
 
 ## Notes
 
-- Menu photos are illustrative of the shop's styles until the baker
-  uploads her own cake photos in Admin.
-- The business phone/WhatsApp number and address in the seed settings
-  are the shop's public contact details, shown on the storefront.
+- Never commit real `.env` values; only `.env.example` (placeholders) is in
+  the repo. `.gitignore` already excludes `node_modules/`, `dist/`, `.env`.
+- If the Turso variables are missing, `/api/actions` returns a clear JSON
+  error (`DB_NOT_CONFIGURED`) and the frontend switches to its local
+  fallback, so customers can still order on WhatsApp.
+- Uploaded admin photos are stored as capped data URLs in the database
+  (about 1 MB per photo) — no separate storage service needed.
+- Vercel's free Hobby plan is officially for personal/non-commercial use;
+  if the shop grows, the same code can move to Cloudflare Pages + D1
+  (a ready version exists) or a paid Vercel plan without UI changes.
